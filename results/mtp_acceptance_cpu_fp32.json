@@ -1,0 +1,102 @@
+{
+ "items": [
+  {
+   "id": "es_trainium",
+   "answer_tokens": 85,
+   "guesses": 84,
+   "right": 49,
+   "rate": 0.583,
+   "seconds": 46.9
+  },
+  {
+   "id": "en_photosynthesis",
+   "answer_tokens": 64,
+   "guesses": 63,
+   "right": 54,
+   "rate": 0.857,
+   "seconds": 44.3
+  },
+  {
+   "id": "en_tcp_udp",
+   "answer_tokens": 85,
+   "guesses": 84,
+   "right": 67,
+   "rate": 0.798,
+   "seconds": 50.8
+  },
+  {
+   "id": "en_email",
+   "answer_tokens": 71,
+   "guesses": 70,
+   "right": 53,
+   "rate": 0.757,
+   "seconds": 44.3
+  },
+  {
+   "id": "en_summary",
+   "answer_tokens": 28,
+   "guesses": 27,
+   "right": 23,
+   "rate": 0.852,
+   "seconds": 44.7
+  },
+  {
+   "id": "es_rain",
+   "answer_tokens": 78,
+   "guesses": 77,
+   "right": 59,
+   "rate": 0.766,
+   "seconds": 44.0
+  },
+  {
+   "id": "es_translate",
+   "answer_tokens": 131,
+   "guesses": 130,
+   "right": 107,
+   "rate": 0.823,
+   "seconds": 56.5
+  },
+  {
+   "id": "es_recipe",
+   "answer_tokens": 133,
+   "guesses": 132,
+   "right": 96,
+   "rate": 0.727,
+   "seconds": 51.7
+  },
+  {
+   "id": "es_def",
+   "answer_tokens": 31,
+   "guesses": 30,
+   "right": 21,
+   "rate": 0.7,
+   "seconds": 38.6
+  },
+  {
+   "id": "es_email",
+   "answer_tokens": 79,
+   "guesses": 78,
+   "right": 60,
+   "rate": 0.769,
+   "seconds": 42.2
+  },
+  {
+   "id": "ar_trainium",
+   "answer_tokens": 65,
+   "guesses": 64,
+   "right": 38,
+   "rate": 0.594,
+   "seconds": 43.2
+  },
+  {
+   "id": "ar_def",
+   "answer_tokens": 98,
+   "guesses": 97,
+   "right": 76,
+   "rate": 0.784,
+   "seconds": 53.7
+  }
+ ],
+ "overall_rate": 0.7511,
+ "guesses": 936
+}

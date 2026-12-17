@@ -1,0 +1,117 @@
+{
+ "prompts": "prompts/multilingual.jsonl",
+ "max_new": 128,
+ "lmax": 4096,
+ "runs": [
+  {
+   "slots": 1,
+   "run": 0,
+   "requests": 52,
+   "new_tokens": 2153,
+   "wall_s": 454.21,
+   "prefill_s": 228.68,
+   "tokens_per_s": 4.74,
+   "decode_steps": 2101,
+   "step_ms_median_by_busy": {
+    "1": 83.0
+   },
+   "ttft_s_median": 315.78,
+   "identical_to_reference": "46/52"
+  },
+  {
+   "slots": 1,
+   "run": 1,
+   "requests": 52,
+   "new_tokens": 2153,
+   "wall_s": 249.07,
+   "prefill_s": 73.0,
+   "tokens_per_s": 8.64,
+   "decode_steps": 2101,
+   "step_ms_median_by_busy": {
+    "1": 83.5
+   },
+   "ttft_s_median": 109.84,
+   "identical_to_reference": "46/52"
+  },
+  {
+   "slots": 4,
+   "run": 0,
+   "requests": 52,
+   "new_tokens": 2196,
+   "wall_s": 248.48,
+   "prefill_s": 78.97,
+   "tokens_per_s": 8.84,
+   "decode_steps": 563,
+   "step_ms_median_by_busy": {
+    "1": 179.0,
+    "2": 177.3,
+    "3": 178.2,
+    "4": 179.6
+   },
+   "ttft_s_median": 143.21,
+   "identical_to_reference": "34/52"
+  },
+  {
+   "slots": 4,
+   "run": 1,
+   "requests": 52,
+   "new_tokens": 2196,
+   "wall_s": 174.21,
+   "prefill_s": 72.9,
+   "tokens_per_s": 12.61,
+   "decode_steps": 563,
+   "step_ms_median_by_busy": {
+    "1": 179.0,
+    "2": 179.4,
+    "3": 180.0,
+    "4": 179.6
+   },
+   "ttft_s_median": 68.79,
+   "identical_to_reference": "34/52"
+  },
+  {
+   "slots": 8,
+   "run": 0,
+   "requests": 52,
+   "new_tokens": 2141,
+   "wall_s": 256.54,
+   "prefill_s": 78.97,
+   "tokens_per_s": 8.35,
+   "decode_steps": 311,
+   "step_ms_median_by_busy": {
+    "1": 290.0,
+    "2": 290.2,
+    "3": 290.4,
+    "4": 290.1,
+    "5": 294.3,
+    "6": 291.7,
+    "7": 291.9,
+    "8": 291.3
+   },
+   "ttft_s_median": 150.73,
+   "identical_to_reference": "35/52"
+  },
+  {
+   "slots": 8,
+   "run": 1,
+   "requests": 52,
+   "new_tokens": 2141,
+   "wall_s": 163.44,
+   "prefill_s": 72.86,
+   "tokens_per_s": 13.1,
+   "decode_steps": 311,
+   "step_ms_median_by_busy": {
+    "1": 289.9,
+    "2": 290.2,
+    "3": 291.3,
+    "4": 288.9,
+    "5": 288.3,
+    "6": 287.9,
+    "7": 290.5,
+    "8": 291.3
+   },
+   "ttft_s_median": 57.65,
+   "identical_to_reference": "35/52"
+  }
+ ]
+}

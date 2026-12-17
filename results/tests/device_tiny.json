@@ -39,6 +39,8 @@
   "ref_max": 2.1228039264678955,
   "after_reset_all_prefill": 1.0207295417785645e-06
  },
+ "bf16 prompt=341 chunk=512: steps vs one prefill (max rel)": 6.546647313143694e-08,
+ "bf16 prompt=342 chunk=512: steps vs one prefill (max rel)": 5.631287791629802e-08,
  "pass": true,
  "failed": []
 }

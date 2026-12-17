@@ -1,0 +1,8 @@
+{"id": "img_shapes", "images": ["media/shapes.png"], "prompt": "List the shapes in this image and the colour of each, from left to right."}
+{"id": "img_sign", "images": ["media/sign.png"], "prompt": "What text is written on the board?"}
+{"id": "img_chart", "images": ["media/chart.png"], "prompt": "Which bar is the tallest, and what are the values of all four bars?"}
+{"id": "img_two", "images": ["media/shapes.png", "media/sign.png"], "prompt": "Describe the first image in one sentence, then the second image in one sentence."}
+{"id": "vid_ball", "video": {"frames": "media/ball", "fps": 2}, "prompt": "What moves in this video, and in which direction?"}
+{"id": "img_es", "images": ["media/shapes.png"], "prompt": "¿Cuántas figuras hay en la imagen y de qué colores son?"}
+{"id": "img_large", "images": ["media/chart_large.png"], "prompt": "What is the value of bar C?"}
+{"id": "img_small", "images": ["media/shapes_small.png"], "prompt": "How many shapes are in this image?"}

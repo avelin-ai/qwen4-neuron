@@ -10,7 +10,7 @@
   "-e git+https://github.com/aws-neuron/torch-neuronx.git@c2c62770031a0db3e9d526a723c58be4fa9534d1#egg=torch_neuronx",
   "transformers 5.28.0.dev0 torch 2.14.0+cpu"
  ],
- "model": "Qwen/Qwen4-35B-A3B, revision c93e56b88723044caa5fb44d752795e41f7a0cc8, bf16 (router fp32)",
+ "model": "Qwen/Qwen4-35B-A3B, revision c93e56b88723044caa5fb44d752795e41f7a0cc8: text model, vision encoder, MTP head; bf16 (router fp32)",
  "layout": {
   "cores": 12,
   "layers_per_core": [
@@ -38,67 +38,81 @@
    ],
    [
     6.41,
-    7.8
-   ],
-   [
-    6.41,
     7.81
    ],
    [
-    4.76,
+    6.41,
+    7.8
+   ],
+   [
+    4.77,
     5.57
    ],
    [
-    4.82,
+    4.83,
     6.2
    ],
    [
-    4.82,
+    4.83,
     6.22
    ],
    [
-    4.82,
-    6.23
+    4.83,
+    6.24
    ],
    [
-    4.76,
+    4.77,
     5.57
    ],
    [
-    4.82,
+    4.83,
     6.2
    ],
    [
-    4.82,
-    6.22
+    5.71,
+    7.11
    ],
    [
-    5.78,
-    7.18
+    7.45,
+    8.78
    ]
   ],
   "host": "token embeddings, n-gram (PLE) table rows (41 GB, memory-mapped)",
-  "last_core": "final mixer + lm_head"
+  "last_core": "final mixer + lm_head + MTP head",
+  "vision_encoder": "core 10; patches padded to 256 / 1024 / 2048 / 4096"
  },
- "load_s": 28.1,
+ "load_s": 29.3,
  "accuracy": {
-  "generation_demo_5_prompts": "5/5 correct, stop on EOS; 4/5 token-identical to the port in fp32 on CPU (gen_answers_inf2.jsonl)",
+  "generation_demo_5_prompts": "5/5 correct with MTP (gen_answers_inf2.jsonl)",
   "generation_multilingual_52_prompts": {
-   "what": "prompts/multilingual.jsonl (en, es, ar, zh, ru, code, math); greedy, thinking off, max 256 new tokens; reference = the port in fp32 on CPU; scored by scripts/score_answers.py",
-   "bf16_inf2": {
+   "what": "prompts/multilingual.jsonl (en, es, ar, zh, ru, code, math); greedy, thinking off; reference = the port in fp32 on CPU (gen_multilingual_cpu_fp32.jsonl); scored by scripts/score_answers.py",
+   "bf16_inf2_one_request": {
+    "file": "batch_multilingual_slots1.jsonl",
+    "max_new": 128,
     "expected_found": 52,
-    "stopped_on_eos": 51,
-    "language_switch": 3,
+    "foreign_chars": 0,
+    "language_switch": 1,
     "token_identical_to_fp32": 28
+   },
+   "bf16_inf2_mtp": {
+    "file": "gen_multilingual_inf2_mtp.jsonl",
+    "max_new": 256,
+    "expected_found": 51,
+    "foreign_chars": 0,
+    "language_switch": 1,
+    "token_identical_to_fp32": 27,
+    "mtp_accepted": "1039/1327 (78%)",
+    "decode_ms_per_token_median_answers_ge_20_tokens": 75.8,
+    "decode_ms_per_token_median_all": 83.7
    },
    "fp32_cpu": {
     "expected_found": 52,
+    "foreign_chars": 0,
     "language_switch": 1
    },
-   "language_switches": {
-    "ar_def": "also in fp32 and in transformers bf16 (the model's)",
-    "ar_email": "bf16 only",
-    "ru_trainium": "bf16 only; transformers bf16 slips here too, with an English word"
+   "notes": {
+    "ar_def": "switches to English mid-sentence in all three and in transformers bf16 (the model's)",
+    "ar_translate": "MTP only: repeats the Arabic sentence and stops; near-tie between end-of-answer and a line break, the 2-token check chunk rounds the other way"
    }
   },
   "classification_120_prompts": {
@@ -118,52 +132,96 @@
     "p50_abs_dp": 0.0024,
     "p95_abs_dp": 0.1944,
     "max_abs_dp": 0.4175
-   }
+   },
+   "measured_with": "the text-only first version of the port (same text computation; readout uses one prefill pass)"
   },
   "long_31022_tokens": {
    "what": "one 31 022-token multiple-choice prompt (QSA sparse attention active), same readout; reference = the port in fp32 on CPU (75 min)",
    "same_decision": true,
-   "max_abs_dp": 0.0006
-  }
+   "max_abs_dp": 0.0006,
+   "measured_with": "the text-only first version of the port (same text computation; readout uses one prefill pass)"
+  },
+  "images_video_8_prompts": {
+   "what": "prompts/multimodal.jsonl: shapes, sign text, bar chart, two images, 8-frame video, Spanish question, 2000x1500 chart, 256x256 image",
+   "bf16_inf2": "8/8 correct (gen_multimodal_inf2.jsonl)",
+   "bf16_inf2_mtp": "8/8 correct, 199 of 222 guesses accepted (90%) (gen_multimodal_inf2_mtp.jsonl)",
+   "batch_4_slots": "8/8 correct (batch_multimodal_slots4.jsonl)",
+   "vision_encoder_vs_transformers": "vision_check_real_cpu.json: fp32 min cosine 0.9999997; bf16 as close to fp32 as transformers bf16"
+  },
+  "mtp_head_cpu_fp32": "75% of 936 guesses right (mtp_acceptance_cpu_fp32.json)"
  },
- "latency_batch1": {
+ "precompiled_graphs": {
+  "count": 212,
+  "bytes": 164548608,
+  "reuse_verified": "inf2.24xlarge, empty cache refilled with the set: text+bench with MTP, images with and without MTP, batches 1/4/8 compiled 0 new graphs and gave token-identical answers; text run 31 min instead of 49"
+ },
+ "latency_one_request": {
   "file": "bench_inf2.24xlarge.json",
   "warm": [
    {
     "prompt_tokens": 128,
     "ttft_s": 1.35,
-    "decode_ms_per_token": 76.9
+    "decode_ms_per_token": 82.3,
+    "mtp_ms_per_token": 66.9
    },
    {
     "prompt_tokens": 512,
-    "ttft_s": 1.31,
-    "decode_ms_per_token": 76.9
+    "ttft_s": 1.32,
+    "decode_ms_per_token": 82.3,
+    "mtp_ms_per_token": 66.9
    },
    {
     "prompt_tokens": 2048,
-    "ttft_s": 5.2,
-    "decode_ms_per_token": 86.0
+    "ttft_s": 5.21,
+    "decode_ms_per_token": 91.7,
+    "mtp_ms_per_token": 72.7
    },
    {
     "prompt_tokens": 4000,
-    "ttft_s": 13.3,
-    "decode_ms_per_token": 86.3
+    "ttft_s": 13.48,
+    "decode_ms_per_token": 93.7,
+    "mtp_ms_per_token": 75.7
    },
    {
     "prompt_tokens": 8192,
-    "ttft_s": 47.97,
-    "decode_ms_per_token": 128.0
+    "ttft_s": 43.47,
+    "decode_ms_per_token": 139.2,
+    "mtp_ms_per_token": 124.1
    },
    {
     "prompt_tokens": 30958,
-    "ttft_s": 186.35,
-    "decode_ms_per_token": 131.1
+    "ttft_s": 186.85,
+    "decode_ms_per_token": 142.9,
+    "mtp_ms_per_token": 119.2
    }
   ]
  },
- "precompiled_graphs": {
-  "count": 135,
-  "bytes": 92175360,
-  "reuse_verified": "inf2.24xlarge, empty cache refilled with the set: gen,bench compiled 0 new graphs; warm-up ~7 min instead of ~24"
+ "batching": {
+  "file": "batch_inf2.json",
+  "what": "52 prompts, up to 128 new tokens, second run",
+  "slots": [
+   {
+    "slots": 1,
+    "step_ms": 83.5,
+    "generation_tok_s": 12.2,
+    "all_slots_busy_tok_s": 12.0,
+    "whole_run_tok_s": 8.6
+   },
+   {
+    "slots": 4,
+    "step_ms": 179.6,
+    "generation_tok_s": 21.7,
+    "all_slots_busy_tok_s": 22.3,
+    "whole_run_tok_s": 12.6
+   },
+   {
+    "slots": 8,
+    "step_ms": 291.3,
+    "generation_tok_s": 23.6,
+    "all_slots_busy_tok_s": 27.5,
+    "whole_run_tok_s": 13.1
+   }
+  ],
+  "expected_found": "52/52 at 1, 4 and 8 slots"
  }
 }

@@ -51,6 +51,7 @@ class Qwen4TextConfig:
     head_dim: int = 256
     rope_theta: float = 1e7
     partial_rotary_factor: float = 0.25
+    mrope_section: tuple = (11, 11, 10)
     indexer_budget: int = 2048
     indexer_compress_ratio: int = 4
     indexer_head_dim: int = 128
@@ -91,6 +92,7 @@ class Qwen4TextConfig:
         kw = {k: d[k] for k in cls.__dataclass_fields__ if k in d}
         kw["rope_theta"] = rope.get("rope_theta", d.get("rope_theta", cls.rope_theta))
         kw["partial_rotary_factor"] = rope.get("partial_rotary_factor", d.get("partial_rotary_factor", 0.25))
+        kw["mrope_section"] = tuple(rope.get("mrope_section", cls.mrope_section))
         eos = d.get("eos_token_id", cls.eos_token_id)
         kw["eos_token_id"] = eos[0] if isinstance(eos, list) else eos
         return cls(**kw)
@@ -655,11 +657,29 @@ class GatedResidual(nn.Module):
 
 
 # -------------------------------------------------------------------------------------------------------- attention
+def mrope_axes(c: Qwen4TextConfig):
+    """Interleaved M-RoPE: which position axis (0 = time, 1 = height, 2 = width) drives each rotary frequency.
+    Frequency j uses height when j % 3 == 1 and j < 3 * section[1], width when j % 3 == 2 and j < 3 * section[2],
+    time otherwise (as the reference's recomposition_frequencies)."""
+    n = int(c.head_dim * c.partial_rotary_factor) // 2
+    j = torch.arange(n)
+    ax = torch.zeros(n, dtype=torch.long)
+    ax[(j % 3 == 1) & (j < 3 * c.mrope_section[1])] = 1
+    ax[(j % 3 == 2) & (j < 3 * c.mrope_section[2])] = 2
+    return ax
+
+
 def rope_cos_sin(c: Qwen4TextConfig, positions: torch.Tensor, dtype):
-    """Text-only M-RoPE: the three position axes are equal, so the interleaved recomposition is the identity."""
+    """M-RoPE cos / sin. positions [B, T] (text: the three axes are equal) or [3, B, T] (time, height, width; image
+    and video tokens have different axes). Returns [B, T, rotary_dim]."""
     dim = int(c.head_dim * c.partial_rotary_factor)
     inv = 1.0 / (c.rope_theta ** (torch.arange(0, dim, 2, dtype=torch.float, device=positions.device) / dim))
-    f = positions.float()[..., None] * inv
+    if positions.dim() == 2:
+        f = positions.float()[..., None] * inv
+    else:
+        f3 = positions.float()[..., None] * inv                              # [3, B, T, dim/2]
+        sel = F.one_hot(mrope_axes(c).to(positions.device), 3).to(f3.dtype)  # [dim/2, 3]
+        f = torch.einsum("abtj,ja->btj", f3, sel)
     f = torch.cat([f, f], dim=-1)
     return f.cos().to(dtype), f.sin().to(dtype)
 
@@ -750,27 +770,34 @@ class QSAIndexer(nn.Module):
         return (tok | tail)[:, None]
 
 
-def qsa_group_keys(ix: "QSAIndexer", ik_all):
+def qsa_group_keys(ix: "QSAIndexer", ik_all, rpos=None, cs=None):
     """Raw indexer keys of the whole history [B, L, d] -> compressed group keys [B, G, d]: mean over each group of
     `indexer_compress_ratio` tokens (an incomplete last group is zero-padded, as in QSAIndexer; it is never
-    selectable), RMSNorm, RoPE at the group's first position."""
+    selectable), RMSNorm, RoPE at the group's first token. rpos: the rotary positions of the history, [3, B, L]
+    (needed when images or video moved them off the token index), or None for text (position = index); or cs, the
+    (cos, sin) [B, L, r] of the history, as the one-shot forward has them."""
     c = ix.c
     b, L, d = ik_all.shape
     g = c.indexer_compress_ratio
     n_groups = (L + g - 1) // g
     kg = F.pad(ik_all, (0, 0, 0, n_groups * g - L)).reshape(b, n_groups, g, d)
     k = ix.k_layernorm(kg.float().mean(2).to(ik_all.dtype))
-    cos, sin = rope_cos_sin(c, (torch.arange(n_groups, device=ik_all.device) * g)[None], ik_all.dtype)
+    first = (torch.arange(n_groups, device=ik_all.device) * g).clamp_max(L - 1)
+    if cs is not None:
+        cos, sin = cs[0].index_select(1, first), cs[1].index_select(1, first)
+    else:
+        cos, sin = rope_cos_sin(c, first[None] if rpos is None else rpos.index_select(-1, first), ik_all.dtype)
     return apply_rope(k, cos, sin)
 
 
 def qsa_select(ix: "QSAIndexer", scores, qpos):
-    """scores [B, Q, G] (ReLU'd head sums) of queries at positions qpos [Q] -> (selected groups bool [B, Q, G],
-    complete groups per query [1, Q, 1]). Only complete groups are candidates; tie rule `ix.zero_ties`."""
+    """scores [B, Q, G] (ReLU'd head sums) of queries at positions qpos [Q] (or [B, Q]: each row its own positions,
+    batched decoding) -> (selected groups bool [B, Q, G], complete groups per query [1 or B, Q, 1]). Only complete
+    groups are candidates; tie rule `ix.zero_ties`."""
     c = ix.c
     g = c.indexer_compress_ratio
     n_groups = scores.shape[-1]
-    complete = ((qpos + 1) // g)[None, :, None]
+    complete = ((qpos.reshape(-1, qpos.shape[-1]) + 1) // g)[..., None]
     valid_g = torch.arange(n_groups, device=scores.device)[None, None, :] < complete
     scores = scores.masked_fill(~valid_g, float("-inf"))
     kbud = min(c.indexer_budget // g, n_groups)
@@ -791,7 +818,8 @@ def qsa_attend(ix: "QSAIndexer", iq, kgroups, qpos, q, k_all, v_all, scale: floa
     Per block of `block` queries: score the complete groups, select up to budget/g of them (same rule as the mask
     path), expand them to token indices plus the query's own incomplete group (up to g-1 tokens), gather those keys
     and values and attend over at most budget + g - 1 tokens. Equal to the masked dense path up to summation order.
-    iq [B, T, h, d] (normed, RoPE'd); kgroups [B, G, d] from qsa_group_keys; qpos [T]; q [B, H, T, D] (RoPE'd);
+    iq [B, T, h, d] (normed, RoPE'd); kgroups [B, G, d] from qsa_group_keys; qpos [T] (or [B, T], a position per
+    row: batched decoding); q [B, H, T, D] (RoPE'd);
     k_all, v_all [B, kvH, L, D]. Returns o [B, T, H*D] (before the output gate)."""
     c = ix.c
     b, nh, t, dh = q.shape
@@ -803,9 +831,10 @@ def qsa_attend(ix: "QSAIndexer", iq, kgroups, qpos, q, k_all, v_all, scale: floa
     cand = torch.arange(n_groups, device=q.device)
     offs = torch.arange(g, device=q.device)
     outs = []
+    qpos = qpos.reshape(-1, t)
     for s0 in range(0, t, block):
-        qp = qpos[s0:s0 + block]
-        n = qp.shape[0]
+        qp = qpos[:, s0:s0 + block]
+        n = qp.shape[1]
         sc = torch.einsum("bqhd,bkd->bqhk", iq[:, s0:s0 + n].float(), kgroups.float()).relu().sum(-2)
         sc = sc / math.sqrt(iq.shape[-1])
         sel, complete = qsa_select(ix, sc, qp)
@@ -816,7 +845,7 @@ def qsa_attend(ix: "QSAIndexer", iq, kgroups, qpos, q, k_all, v_all, scale: floa
         tok = (gidx[..., None] * g + offs).flatten(-2)                                 # [B, n, kbud*g]
         tok_ok = gok[..., None].expand(*gok.shape, g).flatten(-2)
         tail = (complete * g + offs[:-1]).expand(b, n, g - 1)                          # own incomplete group
-        tail_ok = tail <= qp[None, :, None]
+        tail_ok = tail <= qp[:, :, None]
         idx = torch.cat([tok, tail], dim=-1).clamp(0, L - 1)                           # [B, n, S]
         ok = torch.cat([tok_ok, tail_ok], dim=-1)
         sn = idx.shape[-1]
@@ -857,8 +886,8 @@ class Attention(nn.Module):
             d = c.indexer_head_dim
             iq, ik = torch.split(ix.index_qk_proj(x), [c.indexer_n_heads * d, c.indexer_kv_heads * d], dim=-1)
             iq = apply_rope(ix.q_layernorm(iq.reshape(b, t, -1, d)), cos[:, :, None], sin[:, :, None])
-            o = qsa_attend(ix, iq, qsa_group_keys(ix, ik.reshape(b, t, d)), torch.arange(t, device=x.device),
-                           q, k, v, c.head_dim ** -0.5)
+            kgroups = qsa_group_keys(ix, ik.reshape(b, t, d), cs=(cos, sin))
+            o = qsa_attend(ix, iq, kgroups, torch.arange(t, device=x.device), q, k, v, c.head_dim ** -0.5)
             return self.o_proj(o * torch.sigmoid(gate))
         if indexed:
             mask = self.indexer(x, cos, sin)
@@ -916,17 +945,25 @@ class Qwen4TextModel(nn.Module):
     def dropped_tokens(self) -> int:
         return int(sum(int(l.mlp.last_dropped) for l in self.layers if l.mlp.last_dropped is not None))
 
-    def forward(self, input_ids, valid, ngram, attention: str = "causal", block_ids=None, return_layers=()):
+    def forward(self, input_ids, valid, ngram, attention: str = "causal", block_ids=None, return_layers=(),
+                position_ids=None, visual=None):
         """input_ids, valid [B, T] (right padding, valid 1/0); ngram [B, T, n_heads] int32 from `ngram_ids`.
-        attention: causal | noncausal | indexed. Returns the mixer output [B, T, H] (the readout hidden state:
-        Qwen4 has no separate final norm) and the hyper-stream states of `return_layers`."""
+        attention: causal | noncausal | indexed. position_ids: [3, B, T] M-RoPE positions (images / video; see
+        qwen4_vision.rope_positions), default the token index. visual: (mask [B, T] bool, features [N, H]) — the
+        vision encoder's outputs replace the embeddings of the image / video pad tokens, in order. Returns the mixer
+        output [B, T, H] (the readout hidden state: Qwen4 has no separate final norm) and the hyper-stream states of
+        `return_layers`."""
         c = self.c
         b, t = input_ids.shape
         if attention != "indexed" and t > c.indexer_budget:
             raise ValueError(f"dense {attention} attention equals QSA only up to {c.indexer_budget} tokens, got {t}")
         valid = valid.to(self.embed_tokens.weight.dtype)
         x = self.embed_tokens(input_ids.long())
-        cos, sin = rope_cos_sin(c, torch.arange(t, device=x.device)[None], x.dtype)
+        if visual is not None:
+            vm, feats = visual
+            x = x.masked_scatter(vm[..., None].expand_as(x), feats.to(x.dtype))
+        pos = torch.arange(t, device=x.device)[None] if position_ids is None else position_ids
+        cos, sin = rope_cos_sin(c, pos, x.dtype)
         mask = None if attention == "indexed" else full_attention_mask(valid, attention, block_ids)
         x = x.repeat(1, 1, c.hc_count)
         kept = {}
@@ -962,3 +999,55 @@ def remap_checkpoint_keys(state: dict, prefix: str = "model.language_model.") ->
     for layer, parts in shards.items():
         out[f"{layer}.ple.ngram_embedding.weight"] = torch.cat([parts[i] for i in sorted(parts)], dim=0)
     return out
+
+
+# --------------------------------------------------------------------------------------------------------------- MTP
+class MTP(nn.Module):
+    """Qwen4's multi-token-prediction head (checkpoint prefix `mtp.`; `transformers` does not load it, so there is no
+    reference implementation to test against: the layout follows the checkpoint's tensor shapes and the open-source
+    serving implementations of Qwen4 MTP, and it is checked on the real weights by how often its guess is right).
+
+    At position t it reads the trunk's hyper-connection streams after the last layer (h_t, width hc*H, before the
+    final mixer) and the embedding of token t+1, and guesses token t+2:
+        e = fc_embedding(norm_e(embed(x_{t+1})))                    [B, T, H]
+        s = fc_hidden(norm_h(h_t).view(hc, H)) + e (every stream)   [B, T, hc*H]
+        y = mixer(layer(s))                                         one full-attention + MoE layer (no PLE)
+    logits = lm_head(y), with the trunk's lm_head. Its attention has its own key / value cache over the positions it
+    has seen, at the trunk's rotary positions of slot t.
+    """
+
+    def __init__(self, c: Qwen4TextConfig):
+        super().__init__()
+        self.c = c
+        self.mc = Qwen4TextConfig(**{**c.__dict__, "num_hidden_layers": 1, "layer_types": ["full_attention"],
+                                     "ple_layer_ids": []})
+        self.pre_fc_norm_embedding = RMSNorm(c.hidden_size, eps=c.rms_norm_eps)
+        self.pre_fc_norm_hidden = RMSNorm(c.hc_count * c.hidden_size, eps=c.rms_norm_eps)
+        self.fc_embedding = nn.Linear(c.hidden_size, c.hidden_size, bias=False)
+        self.fc_hidden = nn.Linear(c.hidden_size, c.hidden_size, bias=False)
+        self.layers = nn.ModuleList([DecoderLayer(self.mc, 0)])
+        self.hyper_connection_mixer = GatedResidual(self.mc, use_combine=False)
+
+    def fuse(self, streams, next_embeds):
+        """streams [B, T, hc*H], next_embeds [B, T, H] -> the layer input [B, T, hc*H]."""
+        c = self.c
+        b, t, _ = streams.shape
+        e = self.fc_embedding(self.pre_fc_norm_embedding(next_embeds).to(next_embeds.dtype))
+        h = self.fc_hidden(self.pre_fc_norm_hidden(streams).to(streams.dtype).view(b, t, c.hc_count, c.hidden_size))
+        return (e.unsqueeze(-2) + h).view(b, t, -1)
+
+    def forward(self, streams, next_embeds, valid, attention: str = "causal", position_ids=None):
+        """One shot over a whole sequence: streams [B, T, hc*H] (trunk, last layer, before the mixer); next_embeds
+        [B, T, H] = embed_tokens(x_{t+1}); position_ids as Qwen4TextModel. Returns the hidden state [B, T, H]."""
+        b, t, _ = streams.shape
+        valid = valid.to(streams.dtype)
+        x = self.fuse(streams, next_embeds)
+        pos = torch.arange(t, device=x.device)[None] if position_ids is None else position_ids
+        cos, sin = rope_cos_sin(self.mc, pos, x.dtype)
+        mask = None if attention == "indexed" else full_attention_mask(valid, attention, None)
+        x = self.layers[0](x, cos, sin, mask, valid, None, attention == "indexed")
+        return self.hyper_connection_mixer(x)
+
+
+def remap_mtp_keys(state: dict, prefix: str = "mtp.") -> dict:
+    return {k[len(prefix):]: v for k, v in state.items() if k.startswith(prefix)}

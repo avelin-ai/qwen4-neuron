@@ -8,5 +8,7 @@ regex
 pyyaml
 tqdm
 numpy
+pillow        # images
+torchvision   # video (the reference video processor)
 # transformers with qwen4_moe, pinned commit; install separately without its dependencies:
 #   pip install --no-deps "git+https://github.com/huggingface/transformers@7244d1e8328506e650b7d40a28312dcf29d77594"

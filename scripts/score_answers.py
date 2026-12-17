@@ -58,8 +58,8 @@ def score(prompts, answers, reference=None):
     for a in answers:
         p = prompts[a["id"]]
         text = a["answer"].replace("<|im_end|>", "").replace("<|endoftext|>", "")
-        r = {"id": a["id"], "lang": p.get("lang", "en"), "new_tokens": a["new_tokens"],
-             "stopped_on_eos": a.get("stopped_on_eos"),
+        r = {"id": a["id"], "lang": p.get("lang", "en"), "new_tokens": a.get("new_tokens", len(a["answer_ids"])),
+             "stopped_on_eos": a.get("stopped_on_eos", a["answer"].endswith(("<|im_end|>", "<|endoftext|>"))),
              "expected_found": any(e.lower() in text.lower() for e in p.get("expect_any", [])) if p.get("expect_any")
              else None,
              "foreign_chars": foreign(text, p.get("lang", "en")),

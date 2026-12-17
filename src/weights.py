@@ -103,3 +103,16 @@ def load_tokenizer(model_dir: str | Path):
                                      if cfg.get(k)})
     tok.chat_template = (compat / "chat_template.jinja").read_text()
     return tok
+
+
+def build_mtp(our_cfg, w: Weights):
+    """The MTP head (checkpoint prefix `mtp.`) in DTYPE."""
+    with torch.device("meta"):
+        m = qn.MTP(our_cfg)
+    m = m.to_empty(device="cpu").to(DTYPE)
+    state = {k: (v.to(DTYPE) if v.is_floating_point() else v) for k, v in w.prefix("mtp.").items()}
+    missing, unexpected = m.load_state_dict(state, strict=False)
+    if missing or unexpected:
+        raise RuntimeError(f"mtp: missing {missing} unexpected {unexpected}")
+    m.layers[0].mlp.capacity = "auto"
+    return m.eval()

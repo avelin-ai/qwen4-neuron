@@ -29,6 +29,12 @@ pip install -q --no-deps "git+https://github.com/huggingface/transformers@$TX" >
   || fail "transformers install"
 python -c "import transformers; print('transformers', transformers.__version__)" >> logs/env.txt 2>&1 \
   || fail "transformers import"
+# images: pillow; video: torchvision, the CPU build matching the venv's torch (+cpu)
+pip install -q pillow >> logs/pip.log 2>&1 || fail "pillow install"
+python -c "import torchvision" 2>/dev/null || pip install -q --no-deps --force-reinstall "torchvision==0.29.*" \
+  --index-url https://download.pytorch.org/whl/cpu >> logs/pip.log 2>&1 || fail "torchvision install"  # CPU build
+python -c "import PIL, torchvision; print('pillow', PIL.__version__, 'torchvision', torchvision.__version__)" \
+  >> logs/env.txt 2>&1 || fail "pillow / torchvision import"
 
 D=${1:-$R/weights}
 if [ "$D" = "$R/weights" ] && mountpoint -q /opt/dlami/nvme; then
