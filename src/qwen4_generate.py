@@ -35,6 +35,7 @@ import qwen4_neuron as qn
 class GenState:
     tokens: list = field(default_factory=list)   # host token history (for n-gram ids and positions)
     layers: dict = field(default_factory=dict)   # layer index -> dict of tensors
+    rope_delta: int = 0  # rotary position - token index after images / video (their tokens share positions)
 
     @property
     def pos(self) -> int:
@@ -98,12 +99,12 @@ def gdn_run(m: qn.GatedDeltaNet, x, st: dict):
 
 
 # -------------------------------------------------------------------------------------------------------- attention
-def qsa_mask(ix: qn.QSAIndexer, iq, ik_all, qpos):
+def qsa_mask(ix: qn.QSAIndexer, iq, ik_all, qpos, rpos_all=None):
     """QSA selection as a bool mask [B, 1, T, L] (the "mask" implementation; "gather" uses qn.qsa_attend).
     Queries `iq` [B, T, h, d] (normed, RoPE'd) at positions `qpos` [T] over raw indexer keys `ik_all` [B, L, d]."""
     g = ix.c.indexer_compress_ratio
     L = ik_all.shape[1]
-    k = qn.qsa_group_keys(ix, ik_all)
+    k = qn.qsa_group_keys(ix, ik_all, rpos_all)
     scores = torch.einsum("bqhd,bkd->bqhk", iq.float(), k.float()).relu().sum(-2) / math.sqrt(iq.shape[-1])
     sel, complete = qn.qsa_select(ix, scores, qpos)
     tok = sel.repeat_interleave(g, dim=-1)[..., :L]
@@ -112,10 +113,13 @@ def qsa_mask(ix: qn.QSAIndexer, iq, ik_all, qpos):
     return (tok | tail)[:, None]
 
 
-def attn_run(m: qn.Attention, x, qpos, st: dict):
+def attn_run(m: qn.Attention, x, qpos, st: dict, rpos=None):
+    """rpos [3, 1, T]: M-RoPE positions of the new tokens (default: the token index)."""
     c = m.c
     b, t, _ = x.shape
-    cos, sin = qn.rope_cos_sin(c, qpos[None], x.dtype)
+    rpos = qpos[None, None].expand(3, 1, t) if rpos is None else rpos
+    st["rp"] = rpos if "rp" not in st else torch.cat([st["rp"], rpos], dim=-1)
+    cos, sin = qn.rope_cos_sin(c, rpos, x.dtype)
     q, gate = m.q_proj(x).view(b, t, -1, 2 * c.head_dim).chunk(2, dim=-1)
     gate = gate.reshape(b, t, -1)
     q = m.q_norm(q).transpose(1, 2)
@@ -132,9 +136,10 @@ def attn_run(m: qn.Attention, x, qpos, st: dict):
     ik = ik.reshape(b, t, d)
     st["ik"] = ik if "ik" not in st else torch.cat([st["ik"], ik], dim=1)
     if ix.impl == "gather":
-        o = qn.qsa_attend(ix, iq, qn.qsa_group_keys(ix, st["ik"]), qpos, q, st["k"], st["v"], c.head_dim ** -0.5)
+        kgroups = qn.qsa_group_keys(ix, st["ik"], st["rp"])
+        o = qn.qsa_attend(ix, iq, kgroups, qpos, q, st["k"], st["v"], c.head_dim ** -0.5)
         return m.o_proj(o * torch.sigmoid(gate))
-    mask = qsa_mask(ix, iq, st["ik"], qpos)
+    mask = qsa_mask(ix, iq, st["ik"], qpos, st["rp"])
     rep = c.num_attention_heads // c.num_key_value_heads
     kk, vv = qn.repeat_heads(st["k"], rep, 1), qn.repeat_heads(st["v"], rep, 1)
     s = torch.matmul(q, kk.transpose(2, 3)) * c.head_dim ** -0.5
@@ -162,14 +167,14 @@ def ple_run(m: qn.PLELayer, x, emb, st: dict):
 
 
 # ------------------------------------------------------------------------------------------------------------ model
-def layer_run(layer: qn.DecoderLayer, x, qpos, emb, st: dict):
+def layer_run(layer: qn.DecoderLayer, x, qpos, emb, st: dict, rpos=None):
     if layer.ple is not None:
         x = x + ple_run(layer.ple, x, emb, st.setdefault("ple", {}))
     h, res, inj = layer.attn_hyper_connection(x)
     if layer.layer_type == "linear_attention":
         h = gdn_run(layer.linear_attn, h, st.setdefault("gdn", {}))
     else:
-        h = attn_run(layer.self_attn, h, qpos, st.setdefault("attn", {}))
+        h = attn_run(layer.self_attn, h, qpos, st.setdefault("attn", {}), rpos)
     x = res + (h.unsqueeze(-2) * inj.unsqueeze(-1)).flatten(-2)
     h, res, inj = layer.mlp_hyper_connection(x)
     h = layer.mlp(h, None)
@@ -177,33 +182,44 @@ def layer_run(layer: qn.DecoderLayer, x, qpos, emb, st: dict):
 
 
 @torch.no_grad()
-def run(model: qn.Qwen4TextModel, new_ids, state: GenState, layer_hook=None):
+def run(model: qn.Qwen4TextModel, new_ids, state: GenState, layer_hook=None, rpos=None, visual=None):
     """Push new tokens `new_ids` [1, T] through the model, continuing `state` (updated in place).
-    Returns the readout hidden states [1, T, H] (mixer output; logits = lm_head of it)."""
+    rpos [3, 1, T]: M-RoPE positions of the new tokens (with images / video; qwen4_vision.rope_positions), default
+    token index + state.rope_delta; it sets state.rope_delta for the tokens that follow. visual: (mask [1, T] bool,
+    features [N, H]) replacing the embeddings of the image / video pads. Returns the readout hidden states [1, T, H]
+    (mixer output; logits = lm_head of it)."""
     c = model.c
     t = new_ids.shape[1]
     p0 = state.pos
     qpos = torch.arange(p0, p0 + t, device=new_ids.device)
+    if rpos is None:
+        rpos = (qpos + state.rope_delta)[None, None].expand(3, 1, t)
+    else:
+        state.rope_delta = int(rpos.max()) + 1 - (p0 + t)
     state.tokens.extend(int(i) for i in new_ids[0])
     hist = torch.tensor([state.tokens], dtype=torch.long)
     x = model.embed_tokens(new_ids.long())
+    if visual is not None:
+        vm, feats = visual
+        x = x.masked_scatter(vm[..., None].expand_as(x), feats.to(x.dtype))
     x = x.repeat(1, 1, c.hc_count)
     emb = None
     for i, layer in enumerate(model.layers):
         if layer.ple is not None:
             ng = qn.ngram_ids(hist, torch.ones_like(hist), layer.ple.tables)[:, p0:]
             emb = layer.ple.ngram_embedding(ng.long()).flatten(-2).to(x.dtype).to(x.device)
-        x = layer_run(layer, x, qpos, emb, state.layers.setdefault(i, {}))
+        x = layer_run(layer, x, qpos, emb, state.layers.setdefault(i, {}), rpos)
         if layer_hook is not None:
             layer_hook(i, x)
     return model.hyper_connection_mixer(x)
 
 
 @torch.no_grad()
-def generate(model, lm_head_weight, prompt_ids, max_new: int, eos_ids=(), on_token=None):
-    """Greedy generation. Returns (new token ids, per-step logits [steps, V] fp32, state)."""
+def generate(model, lm_head_weight, prompt_ids, max_new: int, eos_ids=(), on_token=None, rpos=None, visual=None):
+    """Greedy generation (rpos / visual for prompts with images or video, see run). Returns (new token ids, per-step
+    logits [steps, V] fp32, state)."""
     state = GenState()
-    h = run(model, prompt_ids, state)
+    h = run(model, prompt_ids, state, rpos=rpos, visual=visual)
     out, logits_all = [], []
     for _ in range(max_new):
         logits = F.linear(h[:, -1].float(), lm_head_weight.float())[0]

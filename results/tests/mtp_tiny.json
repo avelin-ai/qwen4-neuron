@@ -1,0 +1,47 @@
+{
+ "head": {
+  "budget=4096": {
+   "max_abs": 5.960464477539062e-07,
+   "ref_max": 2.2766170501708984
+  },
+  "budget=16": {
+   "max_abs": 6.556510925292969e-07,
+   "ref_max": 2.2671773433685303
+  }
+ },
+ "rollback": {
+  "budget=4096": {
+   "max_abs_state": 9.5367431640625e-07
+  },
+  "budget=16": {
+   "max_abs_state": 9.5367431640625e-07
+  }
+ },
+ "speculative": {
+  "budget=4096 random_head": {
+   "identical": true,
+   "tokens": 40,
+   "steps": 39,
+   "accepted": 0
+  },
+  "budget=4096 oracle_every_other": {
+   "identical": true,
+   "tokens": 40,
+   "steps": 26,
+   "accepted": 13
+  },
+  "budget=16 random_head": {
+   "identical": true,
+   "tokens": 40,
+   "steps": 39,
+   "accepted": 0
+  },
+  "budget=16 oracle_every_other": {
+   "identical": true,
+   "tokens": 40,
+   "steps": 26,
+   "accepted": 13
+  }
+ },
+ "pass": true
+}

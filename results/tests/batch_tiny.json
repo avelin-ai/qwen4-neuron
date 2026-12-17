@@ -1,0 +1,81 @@
+{
+ "text": {
+  "budget=4096": {
+   "identical": {
+    "r0": true,
+    "r1": true,
+    "r2": true,
+    "r3": true,
+    "r4": true,
+    "r5": true,
+    "r6": true
+   },
+   "answer_tokens": {
+    "r0": 24,
+    "r1": 24,
+    "r2": 24,
+    "r3": 24,
+    "r4": 24,
+    "r5": 24,
+    "r6": 24
+   },
+   "steps": 69,
+   "max_busy": 3
+  },
+  "budget=16": {
+   "identical": {
+    "r0": true,
+    "r1": true,
+    "r2": true,
+    "r3": true,
+    "r4": true,
+    "r5": true,
+    "r6": true
+   },
+   "answer_tokens": {
+    "r0": 24,
+    "r1": 24,
+    "r2": 23,
+    "r3": 24,
+    "r4": 13,
+    "r5": 24,
+    "r6": 24
+   },
+   "steps": 58,
+   "max_busy": 3
+  }
+ },
+ "multimodal": {
+  "budget=4096": {
+   "identical": {
+    "t0": true,
+    "mm": true,
+    "t1": true,
+    "t2": true
+   },
+   "answer_tokens": {
+    "t0": 20,
+    "mm": 20,
+    "t1": 20,
+    "t2": 20
+   },
+   "steps": 38
+  },
+  "budget=16": {
+   "identical": {
+    "t0": true,
+    "mm": true,
+    "t1": true,
+    "t2": true
+   },
+   "answer_tokens": {
+    "t0": 20,
+    "mm": 20,
+    "t1": 20,
+    "t2": 20
+   },
+   "steps": 38
+  }
+ },
+ "pass": true
+}

@@ -5,10 +5,13 @@ Memory plan (2026-12-15): the checkpoint is 113.6 GB bf16; only the dense part l
     ~2.8B parameters, ~11 GB in fp32;
   * routed experts (33B, 66 GB): read per step from the memory-mapped safetensors, only the experts the router picked
     (8 of 256 per layer per token, ~2 GB per decode step; the OS page cache keeps the hot ones);
-  * n-gram table (20.5B, 41 GB): rows gathered from the memory-mapped shards (weights.MmapRows).
+  * n-gram table (20.5B, 41 GB): rows gathered from the memory-mapped shards (weights.MmapRows);
+  * vision encoder (0.45B, 1.8 GB fp32), loaded when a prompt has images or video.
 
 Modes:
-  --prompt TEXT / --prompts FILE.jsonl ({"id", "prompt"}): greedy answers, chat template with thinking off;
+  --prompt TEXT / --prompts FILE.jsonl ({"id", "prompt"}, optional "images": [paths], "video": {"frames": a directory
+           of frame images, "fps": their rate}; paths relative to the jsonl): greedy answers, chat template with
+           thinking off; the images / the video come before the text in the user message;
   --check: the step-vs-prefill check on real weights: after generating, one prefill over prompt + answer must give
            the same logits at every generated position as the one-token steps did.
 Writes one JSON line per prompt to --out (answer text, token ids, timing, check).
@@ -27,6 +30,7 @@ import torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).parent))
 import qwen4_neuron as qn  # noqa: E402
 import qwen4_generate as qg  # noqa: E402
+import qwen4_vision as qv  # noqa: E402
 from weights import Weights, MmapRows, load_tokenizer  # noqa: E402
 
 PREFIX = "model.language_model."
@@ -85,6 +89,18 @@ def load_model(model_dir: Path, dtype=torch.float32):
     return model, lm_head, c
 
 
+def multimodal_prompt(tok, it: dict, base: Path, vision: dict, model_dir):
+    """Token ids, M-RoPE positions and visual embeddings of a prompt with images / video (qwen4_vision)."""
+    if "enc" not in vision:
+        vision["enc"] = qv.load_encoder(model_dir, torch.float32)
+        vision["image"], vision["video"] = qv.processors(model_dir)
+    enc = vision["enc"]
+    p = qv.item_prompt(tok, it, base, vision["image"], vision["video"], enc.c.spatial_merge_size)
+    with torch.no_grad():
+        qv.encode_prompt(enc.c, lambda *x: enc(*x), p)
+    return p
+
+
 def reads(model):
     return sum(l.mlp.experts.reads for l in model.layers)
 
@@ -111,30 +127,40 @@ def main():
     model, lm_head, c = load_model(Path(a.model_dir))
     tok = load_tokenizer(a.model_dir)
     eos = {tok.convert_tokens_to_ids(s) for s in ("<|im_end|>", "<|endoftext|>")}
+    base = Path(a.prompts).parent if a.prompts else Path(".")
+    vision: dict = {}
     print(f"loaded in {time.time() - t0:.0f}s", flush=True)
 
     for it in items:
         if it["id"] in done:
             continue
-        msgs = [{"role": "user", "content": it["prompt"]}]
-        ids = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=True, enable_thinking=False)
-        ids = ids["input_ids"] if isinstance(ids, dict) or hasattr(ids, "keys") else ids
+        rpos = visual = p = None
+        if it.get("images") or it.get("video"):
+            p = multimodal_prompt(tok, it, base, vision, a.model_dir)
+            ids, rpos, visual = p.ids, p.rpos, p.visual
+        else:
+            msgs = [{"role": "user", "content": it["prompt"]}]
+            ids = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=True, enable_thinking=False)
+            ids = ids["input_ids"] if isinstance(ids, dict) or hasattr(ids, "keys") else ids
         prompt = torch.tensor([ids])
         r0, ts = reads(model), [time.time()]
         stamps = []
         toks, logits, st = qg.generate(model, lm_head, prompt, a.max_new, eos_ids=eos,
                                        on_token=lambda t: (stamps.append(time.time()),
-                                                           print(tok.decode([t]), end="", flush=True)))
+                                                           print(tok.decode([t]), end="", flush=True)),
+                                       rpos=rpos, visual=visual)
         print(flush=True)
         prefill_s = stamps[0] - ts[0]
         decode_s = (stamps[-1] - stamps[0]) / max(len(stamps) - 1, 1)
-        rec = {"id": it["id"], "prompt": it["prompt"], "prompt_tokens": len(ids), "answer": tok.decode(toks),
+        rec = {"id": it["id"], "prompt": it["prompt"], "media": {k: it[k] for k in ("images", "video") if k in it},
+               "prompt_tokens": len(ids), "answer": tok.decode(toks),
                "answer_ids": toks, "new_tokens": len(toks), "prefill_s": round(prefill_s, 2),
                "decode_s_per_token": round(decode_s, 2), "expert_reads": reads(model) - r0,
                "stopped_on_eos": bool(toks) and toks[-1] in eos}
         if a.check and len(toks) > 1:
             full = torch.tensor([ids + toks[:-1]])
-            h = qg.run(model, full, qg.GenState())
+            fpos, fvis = qv.continued(p, len(toks) - 1) if p is not None else (None, None)
+            h = qg.run(model, full, qg.GenState(), rpos=fpos, visual=fvis)
             ref = F.linear(h[0, len(ids) - 1:].float(), lm_head.float())          # positions that predicted toks
             d = (ref - logits).abs()
             p_step, p_pre = logits.softmax(-1), ref.softmax(-1)

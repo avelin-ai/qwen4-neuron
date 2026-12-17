@@ -1,5 +1,5 @@
 {
- "started": "2026-12-16T18:35:12Z",
+ "started": "2026-12-17T08:41:54Z",
  "checks": {
   "budget=16 T=17": {
    "gather_vs_mask": {
@@ -132,8 +132,8 @@
    }
   },
   "scale T=32768": {
-   "seconds": 43.5,
-   "peak_rss_gb": 2.24,
+   "seconds": 772.6,
+   "peak_rss_gb": 2.23,
    "finite": true,
    "steps_vs_prefill": {
     "max_abs": 6.407499313354492e-07,
