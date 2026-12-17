@@ -1,0 +1,44 @@
+{
+ "budget=4096 T=60 prompt=45 chunks=(8, 16, 32) dense=True": {
+  "max_abs": 5.066394805908203e-07,
+  "ref_max": 1.5542545318603516,
+  "after_reset_all_prefill": 6.556510925292969e-07
+ },
+ "budget=4096 T=60 prompt=45 chunks=(8, 16, 32) dense=False": {
+  "max_abs": 4.76837158203125e-07,
+  "ref_max": 1.5542545318603516,
+  "after_reset_all_prefill": 5.960464477539062e-07
+ },
+ "budget=16 T=90 prompt=70 chunks=(8, 16, 32) dense=True": {
+  "max_abs": 6.556510925292969e-07,
+  "ref_max": 1.928510308265686,
+  "after_reset_all_prefill": 6.556510925292969e-07
+ },
+ "budget=16 T=90 prompt=70 chunks=(8, 16, 32) dense=False": {
+  "max_abs": 6.556510925292969e-07,
+  "ref_max": 1.928510308265686,
+  "after_reset_all_prefill": 6.556510925292969e-07
+ },
+ "budget=16 T=40 prompt=3 chunks=(8, 16, 32) dense=True": {
+  "max_abs": 6.258487701416016e-07,
+  "ref_max": 1.572005271911621,
+  "after_reset_all_prefill": 2.980232238769531e-07
+ },
+ "budget=16 T=40 prompt=3 chunks=(8, 16, 32) dense=False": {
+  "max_abs": 5.587935447692871e-07,
+  "ref_max": 1.572005271911621,
+  "after_reset_all_prefill": 2.980232238769531e-07
+ },
+ "budget=16 T=120 prompt=100 chunks=(16, 32) dense=True": {
+  "max_abs": 1.0207295417785645e-06,
+  "ref_max": 2.1228039264678955,
+  "after_reset_all_prefill": 1.0207295417785645e-06
+ },
+ "budget=16 T=120 prompt=100 chunks=(16, 32) dense=False": {
+  "max_abs": 1.0207295417785645e-06,
+  "ref_max": 2.1228039264678955,
+  "after_reset_all_prefill": 1.0207295417785645e-06
+ },
+ "pass": true,
+ "failed": []
+}

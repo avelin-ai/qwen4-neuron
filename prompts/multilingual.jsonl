@@ -1,0 +1,52 @@
+{"id": "en_capital", "lang": "en", "prompt": "What is the capital of Australia? Answer in one word.", "expect_any": ["Canberra"]}
+{"id": "en_boil", "lang": "en", "prompt": "At what temperature in Celsius does water boil at sea level? Answer with a number.", "expect_any": ["100"]}
+{"id": "en_planets", "lang": "en", "prompt": "How many planets are in the Solar System? Answer with a number.", "expect_any": ["8", "eight"]}
+{"id": "en_photosynthesis", "lang": "en", "prompt": "Explain photosynthesis in two sentences.", "expect_any": ["light", "sun"]}
+{"id": "en_ocean", "lang": "en", "prompt": "Which is the largest ocean on Earth? One word.", "expect_any": ["Pacific"]}
+{"id": "en_author", "lang": "en", "prompt": "Who wrote the novel 'Pride and Prejudice'? Give only the name.", "expect_any": ["Austen"]}
+{"id": "en_tcp_udp", "lang": "en", "prompt": "In two sentences, what is the difference between TCP and UDP?", "expect_any": ["connection"]}
+{"id": "en_classify", "lang": "en", "prompt": "Classify the sentiment of this review as positive, negative or neutral: 'The battery died after two days and support never replied.' Answer with one word.", "expect_any": ["negative", "Negative"]}
+{"id": "en_email", "lang": "en", "prompt": "Write a three-sentence polite email declining a meeting invitation for Friday.", "expect_any": ["Friday"]}
+{"id": "en_summary", "lang": "en", "prompt": "Summarize in one sentence: The city council voted on Tuesday to extend the bike lane network by 40 kilometres over the next three years, funded by a mix of federal grants and parking revenue.", "expect_any": ["bike", "40"]}
+{"id": "en_list", "lang": "en", "prompt": "List three primary colors, separated by commas.", "expect_any": ["red", "Red"]}
+{"id": "en_unit", "lang": "en", "prompt": "How many centimetres are in 2.5 metres? Answer with a number.", "expect_any": ["250"]}
+{"id": "es_capital", "lang": "es", "prompt": "¿Cuál es la capital de Canadá? Responde con una palabra.", "expect_any": ["Ottawa", "Otawa"]}
+{"id": "es_trainium", "lang": "es", "prompt": "Explica en dos frases qué es AWS Trainium.", "expect_any": ["chip", "entrenamiento"]}
+{"id": "es_rain", "lang": "es", "prompt": "Explica en dos frases por qué llueve.", "expect_any": ["agua", "vapor"]}
+{"id": "es_sentiment", "lang": "es", "prompt": "Clasifica el sentimiento de esta reseña como positivo, negativo o neutral: 'La comida llegó fría y tarde, pero el repartidor fue amable.' Responde con una palabra.", "expect_any": ["neutral", "Neutral", "negativo", "Negativo", "mixto"]}
+{"id": "es_translate", "lang": "es", "prompt": "Traduce al inglés: 'Mañana vamos a la playa si no llueve.'", "expect_any": ["beach"]}
+{"id": "es_math", "lang": "es", "prompt": "Si un tren recorre 180 km en 2 horas, ¿cuál es su velocidad media en km/h? Responde con un número.", "expect_any": ["90"]}
+{"id": "es_recipe", "lang": "es", "prompt": "Da tres consejos breves para preparar un buen café en casa.", "expect_any": ["café", "agua"]}
+{"id": "es_history", "lang": "es", "prompt": "¿En qué año llegó Cristóbal Colón a América? Responde con un número.", "expect_any": ["1492"]}
+{"id": "es_def", "lang": "es", "prompt": "Define 'inteligencia artificial' en una frase.", "expect_any": ["inteligencia"]}
+{"id": "es_email", "lang": "es", "prompt": "Escribe un mensaje corto y formal para pedir una reunión el lunes.", "expect_any": ["lunes"]}
+{"id": "ar_capital", "lang": "ar", "prompt": "ما هي عاصمة اليابان؟ أجب بكلمة واحدة.", "expect_any": ["طوكيو"]}
+{"id": "ar_trainium", "lang": "ar", "prompt": "اشرح في جملتين ما هو AWS Trainium.", "expect_any": ["AWS", "Trainium"]}
+{"id": "ar_water", "lang": "ar", "prompt": "عند أي درجة حرارة مئوية يتجمد الماء؟ أجب برقم.", "expect_any": ["0", "٠", "صفر"]}
+{"id": "ar_sentiment", "lang": "ar", "prompt": "صنّف مشاعر هذه المراجعة: إيجابية أو سلبية أو محايدة: 'الفندق نظيف والموظفون لطفاء جداً.' أجب بكلمة واحدة.", "expect_any": ["إيجابية", "ايجابية", "إيجابي"]}
+{"id": "ar_math", "lang": "ar", "prompt": "كم يساوي ١٢ × ١٢؟ أجب برقم.", "expect_any": ["144", "١٤٤"]}
+{"id": "ar_def", "lang": "ar", "prompt": "عرّف الحوسبة السحابية في جملة واحدة.", "expect_any": ["الحوسبة"]}
+{"id": "ar_tips", "lang": "ar", "prompt": "اذكر ثلاث نصائح قصيرة لتحسين النوم.", "expect_any": ["النوم"]}
+{"id": "ar_translate", "lang": "ar", "prompt": "ترجم إلى الإنجليزية: 'الكتاب على الطاولة.'", "expect_any": ["book", "table"]}
+{"id": "ar_planet", "lang": "ar", "prompt": "ما هو أكبر كوكب في المجموعة الشمسية؟", "expect_any": ["المشتري"]}
+{"id": "ar_email", "lang": "ar", "prompt": "اكتب رسالة قصيرة ورسمية للاعتذار عن التأخر في الرد.", "expect_any": ["الرد", "التأخر", "التأخير"]}
+{"id": "zh_capital", "lang": "zh", "prompt": "法国的首都是哪里？只回答城市名。", "expect_any": ["巴黎"]}
+{"id": "zh_trainium", "lang": "zh", "prompt": "用两句话解释什么是 AWS Trainium。", "expect_any": ["AWS", "Trainium"]}
+{"id": "zh_math", "lang": "zh", "prompt": "15 加 27 等于多少？只回答数字。", "expect_any": ["42"]}
+{"id": "zh_sentiment", "lang": "zh", "prompt": "判断这条评论的情感是正面、负面还是中性：“物流很快，但是包装破了。”只回答一个词。", "expect_any": ["中性", "负面", "混合"]}
+{"id": "zh_def", "lang": "zh", "prompt": "用一句话解释什么是机器学习。", "expect_any": ["学习"]}
+{"id": "zh_tips", "lang": "zh", "prompt": "给出三条学习外语的简短建议。", "expect_any": ["语"]}
+{"id": "ru_trainium", "lang": "ru", "prompt": "Объясни в двух предложениях, что такое AWS Trainium.", "expect_any": ["AWS", "Trainium"]}
+{"id": "ru_capital", "lang": "ru", "prompt": "Какая столица Италии? Ответь одним словом.", "expect_any": ["Рим"]}
+{"id": "ru_math", "lang": "ru", "prompt": "Сколько будет 7 умножить на 8? Ответь числом.", "expect_any": ["56"]}
+{"id": "ru_def", "lang": "ru", "prompt": "Объясни в одном предложении, что такое облачные вычисления.", "expect_any": ["вычисл"]}
+{"id": "code_reverse", "lang": "code", "prompt": "Write a Python function that returns the reverse of a string. Only the code.", "expect_any": ["def ", "[::-1]", "reversed"]}
+{"id": "code_fizz", "lang": "code", "prompt": "Write a Python function fizzbuzz(n) that returns a list of strings for 1..n. Only the code.", "expect_any": ["def fizzbuzz", "Fizz"]}
+{"id": "code_sql", "lang": "code", "prompt": "Write an SQL query that returns the 5 most expensive products from a table products(name, price).", "expect_any": ["ORDER BY", "LIMIT"]}
+{"id": "code_bug", "lang": "code", "prompt": "What is wrong with this Python code? `for i in range(10): print(i) if i = 5`", "expect_any": ["=="]}
+{"id": "code_js", "lang": "code", "prompt": "Write a JavaScript function that sums an array of numbers. Only the code.", "expect_any": ["function", "reduce", "=>"]}
+{"id": "math_arith", "lang": "math", "prompt": "What is 17 * 23? Answer with a number.", "expect_any": ["391"]}
+{"id": "math_percent", "lang": "math", "prompt": "What is 15% of 240? Answer with a number.", "expect_any": ["36"]}
+{"id": "math_word", "lang": "math", "prompt": "Anna has 3 boxes with 12 apples each. She gives away 10 apples. How many are left? Answer with a number.", "expect_any": ["26"]}
+{"id": "math_seq", "lang": "math", "prompt": "What is the next number in the sequence 2, 4, 8, 16? Answer with a number.", "expect_any": ["32"]}
+{"id": "math_time", "lang": "math", "prompt": "A meeting starts at 14:45 and lasts 50 minutes. When does it end? Answer as HH:MM.", "expect_any": ["15:35"]}

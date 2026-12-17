@@ -1,0 +1,12 @@
+# CPU-only use: tests/ and src/chat_cpu.py (on a Neuron machine use scripts/setup_dlami.sh instead).
+torch>=2.14  # tests were run with 2.15.0 on CPU; the Neuron AMI has 2.14.0
+safetensors==0.8.0
+tokenizers==0.23.3
+jinja2==3.1.6
+huggingface_hub>=1.0
+regex
+pyyaml
+tqdm
+numpy
+# transformers with qwen4_moe, pinned commit; install separately without its dependencies:
+#   pip install --no-deps "git+https://github.com/huggingface/transformers@7244d1e8328506e650b7d40a28312dcf29d77594"

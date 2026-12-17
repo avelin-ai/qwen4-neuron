@@ -1,0 +1,148 @@
+{
+ "started": "2026-12-16T18:35:12Z",
+ "checks": {
+  "budget=16 T=17": {
+   "gather_vs_mask": {
+    "max_abs": 2.384185791015625e-07,
+    "mean_abs": 3.364809231243271e-08,
+    "ref_scale": 0.30410003662109375,
+    "min_cos": 0.9999998807907104
+   },
+   "gather_vs_transformers": {
+    "max_abs": 8.493661880493164e-07,
+    "mean_abs": 8.957088937222579e-08,
+    "ref_scale": 0.30410006642341614,
+    "min_cos": 0.9999999403953552
+   },
+   "steps_gather_vs_mask": {
+    "max_abs": 1.1920928955078125e-07,
+    "mean_abs": 3.1461240723729134e-08,
+    "ref_scale": 0.28700390458106995,
+    "min_cos": 1.0
+   },
+   "steps_gather_vs_prefill": {
+    "max_abs": 4.172325134277344e-07,
+    "mean_abs": 7.237031240947545e-08,
+    "ref_scale": 0.28700390458106995,
+    "min_cos": 0.9999998807907104
+   }
+  },
+  "budget=16 T=40": {
+   "gather_vs_mask": {
+    "max_abs": 2.384185791015625e-07,
+    "mean_abs": 3.6275785930683924e-08,
+    "ref_scale": 0.29179447889328003,
+    "min_cos": 0.9999998807907104
+   },
+   "gather_vs_transformers": {
+    "max_abs": 4.76837158203125e-07,
+    "mean_abs": 7.270011792570585e-08,
+    "ref_scale": 0.2917945086956024,
+    "min_cos": 0.9999998807907104
+   },
+   "steps_gather_vs_mask": {
+    "max_abs": 1.7881393432617188e-07,
+    "mean_abs": 2.965862222481519e-08,
+    "ref_scale": 0.2805979549884796,
+    "min_cos": 0.9999998807907104
+   },
+   "steps_gather_vs_prefill": {
+    "max_abs": 4.172325134277344e-07,
+    "mean_abs": 8.983624866232276e-08,
+    "ref_scale": 0.2805979549884796,
+    "min_cos": 0.9999999403953552
+   }
+  },
+  "budget=16 T=100": {
+   "gather_vs_mask": {
+    "max_abs": 3.5762786865234375e-07,
+    "mean_abs": 3.769993739410893e-08,
+    "ref_scale": 0.28759831190109253,
+    "min_cos": 0.9999998211860657
+   },
+   "gather_vs_transformers": {
+    "max_abs": 5.21540641784668e-07,
+    "mean_abs": 6.814647690589481e-08,
+    "ref_scale": 0.28759831190109253,
+    "min_cos": 0.9999998807907104
+   },
+   "steps_gather_vs_mask": {
+    "max_abs": 2.384185791015625e-07,
+    "mean_abs": 3.684908733703196e-08,
+    "ref_scale": 0.27951693534851074,
+    "min_cos": 0.9999999403953552
+   },
+   "steps_gather_vs_prefill": {
+    "max_abs": 5.960464477539062e-07,
+    "mean_abs": 9.244649845641106e-08,
+    "ref_scale": 0.27951693534851074,
+    "min_cos": 0.9999998807907104
+   }
+  },
+  "budget=16 T=300": {
+   "gather_vs_mask": {
+    "max_abs": 5.140900611877441e-07,
+    "mean_abs": 3.878509247101647e-08,
+    "ref_scale": 0.2804805338382721,
+    "min_cos": 0.9999998211860657
+   },
+   "gather_vs_transformers": {
+    "max_abs": 7.748603820800781e-07,
+    "mean_abs": 6.224550475053547e-08,
+    "ref_scale": 0.2804805338382721,
+    "min_cos": 0.9999998211860657
+   },
+   "steps_gather_vs_mask": {
+    "max_abs": 1.7881393432617188e-07,
+    "mean_abs": 3.11465555569157e-08,
+    "ref_scale": 0.2831100523471832,
+    "min_cos": 0.9999998807907104
+   },
+   "steps_gather_vs_prefill": {
+    "max_abs": 6.258487701416016e-07,
+    "mean_abs": 9.623181540518999e-08,
+    "ref_scale": 0.28311002254486084,
+    "min_cos": 0.9999999403953552
+   }
+  },
+  "budget=2048 T=6000": {
+   "gather_vs_mask": {
+    "max_abs": 0.0,
+    "mean_abs": 0.0,
+    "ref_scale": 0.2781582772731781,
+    "min_cos": 0.9999997615814209
+   },
+   "gather_vs_transformers": {
+    "max_abs": 4.0531158447265625e-06,
+    "mean_abs": 5.96923115381287e-08,
+    "ref_scale": 0.2781582772731781,
+    "min_cos": 0.9999997615814209
+   },
+   "steps_gather_vs_mask": {
+    "max_abs": 2.980232238769531e-07,
+    "mean_abs": 5.643869371851906e-08,
+    "ref_scale": 0.28599342703819275,
+    "min_cos": 0.9999998807907104
+   },
+   "steps_gather_vs_prefill": {
+    "max_abs": 4.76837158203125e-07,
+    "mean_abs": 6.811660568928346e-08,
+    "ref_scale": 0.28599342703819275,
+    "min_cos": 0.9999998807907104
+   }
+  },
+  "scale T=32768": {
+   "seconds": 43.5,
+   "peak_rss_gb": 2.24,
+   "finite": true,
+   "steps_vs_prefill": {
+    "max_abs": 6.407499313354492e-07,
+    "mean_abs": 1.1032716429326683e-07,
+    "ref_scale": 0.25882887840270996,
+    "min_cos": 0.9999998807907104
+   }
+  }
+ },
+ "pass": true,
+ "failed": []
+}

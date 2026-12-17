@@ -1,0 +1,8 @@
+seed 0 repeat_interleave  rel. error of grad q, k, v: 2.7e-07, 7.4e-01, 3.8e-07
+seed 0 unbind_stack       rel. error of grad q, k, v: 2.7e-07, 4.0e-07, 3.8e-07
+seed 1 repeat_interleave  rel. error of grad q, k, v: 4.1e-07, 8.8e+04, 3.5e-07
+seed 1 unbind_stack       rel. error of grad q, k, v: 4.1e-07, 2.4e-07, 3.5e-07
+seed 2 repeat_interleave  rel. error of grad q, k, v: 3.3e-07, 6.5e+04, 3.2e-07
+seed 2 unbind_stack       rel. error of grad q, k, v: 3.2e-07, 3.7e-07, 3.2e-07
+REPRODUCED: wrong gradient with repeat_interleave
+rc=1

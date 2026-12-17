@@ -1,0 +1,169 @@
+{
+ "machine": "inf2.24xlarge (Inferentia2: 12 NeuronCore-v2, 6 devices x 32 GB, 96 vCPU, 369 GB RAM), us-east-2, On-Demand $6.49/h",
+ "ami": "Deep Learning AMI Neuron torch-neuronx 2.14.3.1 (Ubuntu 24.04) SDK 2.34.0 20261203",
+ "versions": [
+  "VENV=/opt/aws_neuronx_venv_torch_neuronx_2_14_3_1",
+  "/opt/aws_neuronx_venv_torch_neuronx_2_14_3_1",
+  "instance-type: inf2.24xlarge",
+  "torch 2.14.0+cpu torch_neuronx 2.14.3.1.4+c2c6277",
+  "neuronx-cc==2.29.16866.0+afdc7c06",
+  "-e git+https://github.com/aws-neuron/torch-neuronx.git@c2c62770031a0db3e9d526a723c58be4fa9534d1#egg=torch_neuronx",
+  "transformers 5.28.0.dev0 torch 2.14.0+cpu"
+ ],
+ "model": "Qwen/Qwen4-35B-A3B, revision c93e56b88723044caa5fb44d752795e41f7a0cc8, bf16 (router fp32)",
+ "layout": {
+  "cores": 12,
+  "layers_per_core": [
+   4,
+   4,
+   4,
+   4,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "device_mem_gib_per_core": [
+   [
+    6.45,
+    7.84
+   ],
+   [
+    6.41,
+    7.81
+   ],
+   [
+    6.41,
+    7.8
+   ],
+   [
+    6.41,
+    7.81
+   ],
+   [
+    4.76,
+    5.57
+   ],
+   [
+    4.82,
+    6.2
+   ],
+   [
+    4.82,
+    6.22
+   ],
+   [
+    4.82,
+    6.23
+   ],
+   [
+    4.76,
+    5.57
+   ],
+   [
+    4.82,
+    6.2
+   ],
+   [
+    4.82,
+    6.22
+   ],
+   [
+    5.78,
+    7.18
+   ]
+  ],
+  "host": "token embeddings, n-gram (PLE) table rows (41 GB, memory-mapped)",
+  "last_core": "final mixer + lm_head"
+ },
+ "load_s": 28.1,
+ "accuracy": {
+  "generation_demo_5_prompts": "5/5 correct, stop on EOS; 4/5 token-identical to the port in fp32 on CPU (gen_answers_inf2.jsonl)",
+  "generation_multilingual_52_prompts": {
+   "what": "prompts/multilingual.jsonl (en, es, ar, zh, ru, code, math); greedy, thinking off, max 256 new tokens; reference = the port in fp32 on CPU; scored by scripts/score_answers.py",
+   "bf16_inf2": {
+    "expected_found": 52,
+    "stopped_on_eos": 51,
+    "language_switch": 3,
+    "token_identical_to_fp32": 28
+   },
+   "fp32_cpu": {
+    "expected_found": 52,
+    "language_switch": 1
+   },
+   "language_switches": {
+    "ar_def": "also in fp32 and in transformers bf16 (the model's)",
+    "ar_email": "bf16 only",
+    "ru_trainium": "bf16 only; transformers bf16 slips here too, with an English word"
+   }
+  },
+  "classification_120_prompts": {
+   "what": "120 internal multiple-choice classification prompts (239-2 517 tokens, not published); readout = softmax over the option-letter logits at the answer position; reference = transformers fp32 on CPU",
+   "decision_flips": 2,
+   "p50_abs_dp": 0.0044,
+   "p95_abs_dp": 0.1874,
+   "max_abs_dp": 0.6589,
+   "for_scale_transformers_bf16_cpu": {
+    "decision_flips": 5,
+    "p50_abs_dp": 0.005,
+    "p95_abs_dp": 0.2635,
+    "max_abs_dp": 0.7684
+   },
+   "for_scale_transformers_bf16_router_fp32_cpu": {
+    "decision_flips": 4,
+    "p50_abs_dp": 0.0024,
+    "p95_abs_dp": 0.1944,
+    "max_abs_dp": 0.4175
+   }
+  },
+  "long_31022_tokens": {
+   "what": "one 31 022-token multiple-choice prompt (QSA sparse attention active), same readout; reference = the port in fp32 on CPU (75 min)",
+   "same_decision": true,
+   "max_abs_dp": 0.0006
+  }
+ },
+ "latency_batch1": {
+  "file": "bench_inf2.24xlarge.json",
+  "warm": [
+   {
+    "prompt_tokens": 128,
+    "ttft_s": 1.35,
+    "decode_ms_per_token": 76.9
+   },
+   {
+    "prompt_tokens": 512,
+    "ttft_s": 1.31,
+    "decode_ms_per_token": 76.9
+   },
+   {
+    "prompt_tokens": 2048,
+    "ttft_s": 5.2,
+    "decode_ms_per_token": 86.0
+   },
+   {
+    "prompt_tokens": 4000,
+    "ttft_s": 13.3,
+    "decode_ms_per_token": 86.3
+   },
+   {
+    "prompt_tokens": 8192,
+    "ttft_s": 47.97,
+    "decode_ms_per_token": 128.0
+   },
+   {
+    "prompt_tokens": 30958,
+    "ttft_s": 186.35,
+    "decode_ms_per_token": 131.1
+   }
+  ]
+ },
+ "precompiled_graphs": {
+  "count": 135,
+  "bytes": 92175360,
+  "reuse_verified": "inf2.24xlarge, empty cache refilled with the set: gen,bench compiled 0 new graphs; warm-up ~7 min instead of ~24"
+ }
+}
