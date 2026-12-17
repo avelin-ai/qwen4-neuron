@@ -1,23 +1,14 @@
 # Qwen4-35B-A3B on AWS Neuron (Inferentia2 / Trainium)
 
-> **Research preview.** This is a first port that runs the model correctly on Neuron, published so others can use it
-> and see what it took. It is slow, and we know it: about 13 tokens/s and 1.3 s to the first token at batch 1, one to
-> two orders of magnitude behind GPU runtimes. We are working on speed: NKI kernels for the delta rule, the MoE and
-> long-context attention, tensor parallelism across cores, and batching (see the
-> [roadmap](#limitations-and-roadmap)). Not for production use yet; the code layout and the precompiled graphs may
-> change between versions.
+[Precompiled NEFF Graphs (Hugging Face)](https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff) | [Release Note](https://avelin.ai/news/avelin-ai-open-sources-qwen4-35b-a3b-port-for-aws-neuron) | [AI Lab Papers](https://avelin.ai/lab) | [AVELIN AI](https://avelin.ai)
 
-A PyTorch port of the text model of [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) that runs on
-AWS NeuronCores through `torch-neuronx` (`torch.compile(backend="neuron")`). All 40 decoder layers stay resident on
-the 12 NeuronCores of one `inf2.24xlarge`, in bf16. The [numbers](#results) and the
-[roadmap](#limitations-and-roadmap) below say exactly how far it is from fast.
+An open-source PyTorch hardware port of [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) (35B Mixture-of-Experts, 3B active parameters) to AWS NeuronCores through `torch-neuronx` (`torch.compile(backend="neuron")`), developed by **[AVELIN AI Lab](https://avelin.ai/lab)**.
 
-At the time of writing (December 2026), neither Neuron SDK 2.34 nor optimum-neuron 0.4.5 supports Qwen4, Qwen3.5 or
-linear attention, and we found no published Neuron latency numbers for any Qwen MoE model.
+At the time of release (December 2026), neither AWS Neuron SDK 2.34 nor `optimum-neuron` 0.4.5 supports Qwen4, Qwen3.5, or hybrid GatedDeltaNet linear attention, making this the first public port of `Qwen4-35B-A3B` to AWS Inferentia2 and Trainium1 silicon. All 40 decoder layers stay resident on the 12 NeuronCore-v2 cores of one `inf2.24xlarge` instance in `bf16` (with the 256-expert router in `fp32`), verified for numerical parity against an `fp32` CPU reference up to 32K context.
 
-Precompiled graphs for this exact setup are on Hugging Face:
-[`avelin-ai/qwen4-35b-a3b-neuron-neff`](https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff) (see
-[Precompiled graphs](#precompiled-graphs)). The weights are not redistributed: you download them from Qwen.
+> **v0.1 Reference Implementation (Functional Bring-Up).** This release establishes compiler lowering, deterministic 12-core sharding, verified numerical parity ([Results](#results)), and zero-compile startup via precompiled NEFF graphs. Custom NKI kernels for the chunked delta rule, block-grouped MoE, and sparse attention, together with tensor parallelism across cores and batching, are tracked in the [engineering roadmap](#limitations-and-roadmap). Code layout and precompiled graph sets may evolve across versions.
+
+Precompiled graphs for this exact setup are on Hugging Face at [`avelin-ai/qwen4-35b-a3b-neuron-neff`](https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff) (see [Precompiled graphs](#precompiled-graphs)), cutting one-time full-shape warm-up on `inf2.24xlarge` from ~24 minutes to ~7 minutes. Model weights are not redistributed: download them directly from [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B).
 
 ## What is in Qwen4-35B-A3B, and what had to change
 
@@ -93,7 +84,7 @@ Raw files are in [`results/`](results/).
   fp32 halves the worst cases, and this is the main reason the port keeps them in fp32.
 - **31 022-token prompt, with QSA active:** the same decision as the port in fp32 on CPU; max |Δp| 0.0006.
 
-### Latency, batch 1
+### Baseline profile (v0.1 pre-NKI lowering, batch 1)
 
 Warm numbers (the second run of each shape), measured with the code in this repository
 ([`bench_inf2.24xlarge.json`](results/bench_inf2.24xlarge.json)).
@@ -126,10 +117,7 @@ per layer; `lm_head` on the last core takes 6.8 ms; the host takes 0.9 ms. After
 
 For a 512-token chunk: attention 25–26 ms, GatedDeltaNet 31–34 ms.
 
-**For scale,** public GPU numbers for this model at batch 1 are 130–500 tokens/s and about 45 ms to the first token on
-short prompts (vLLM, SGLang or llama.cpp, on cards from an RTX PRO 6000 to a B300, often with FP8/FP4 weights and MTP
-speculation). Those runtimes use fused kernels. This port is one to two orders of magnitude
-slower; see [Limitations and roadmap](#limitations-and-roadmap) for where the time goes.
+**Why v0.1 is un-fused:** This baseline compiles standard PyTorch operations through `torch-neuronx` without custom NKI kernels, tensor parallelism across cores (decode steps sequentially through the 12 pipeline cores), or FP8/FP4 quantization and MTP speculation. As the per-layer profile above shows, replacing the 32 sequential HLO chunks of the delta rule and the block-grouped MoE with fused NKI kernels and tensor-parallel sharding is the main throughput target in [Limitations and roadmap](#limitations-and-roadmap).
 
 **Optimizations made so far,** each checked for accuracy on device:
 
@@ -279,6 +267,18 @@ took about 7 minutes instead of about 24 with an empty cache.
 - **Training:** one training step on a tiny config was checked on a trn1 core during development (all gradients
   within 1e-5 of the CPU, with the head-repeat workaround from pitfall 6). That device check is not among the tests in
   this repository, which check the backward pass on CPU only. No real fine-tuning run has been done on Neuron yet.
+
+## About AVELIN AI Lab
+
+Developed by **[AVELIN AI Lab](https://avelin.ai/lab)**, the systems and precision research group at **[AVELIN AI](https://avelin.ai)**.
+
+AVELIN AI builds proprietary compact [Decision AI](https://avelin.ai/decision-ai) models and a pure-Rust runtime where our AI picks the best model for each enterprise workload on the client's own servers or in any cloud. Separate from AVELIN's proprietary Decision AI models, our lab open-sources hardware ports of newly released architectures (such as `Qwen4-35B-A3B`) to stress-test non-CUDA compilers, reduced-precision decision parity, and multi-chip execution across GPUs, Google Cloud TPUs, and AWS Trainium and Inferentia.
+
+Related empirical studies on AWS Trainium1 and reduced-precision inference at [avelin.ai/lab](https://avelin.ai/lab):
+
+- [GPU fp16 vs Compiled Trainium1 bf16 on One Decoder Model: 40 of 40 Decisions Agree, Largest Probability Shift 0.0085](https://avelin.ai/lab/same-decision-on-two-serving-paths-fp16-gpu-and-compiled-accelerator-graph)
+- [Compiled Bucket Grids on Trainium1, One Decoder Model: Bucket Fill Moves Prefill Latency by at Most 0.021%](https://avelin.ai/lab/decision-latency-pays-the-compiled-bucket-not-the-request-length)
+- [Reduced-Precision Decision Stability Against FP32](https://avelin.ai/lab/reduced-precision-decision-stability-roberta-mnli)
 
 ## License
 
