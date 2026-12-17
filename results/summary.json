@@ -102,7 +102,8 @@
     "language_switch": 1,
     "token_identical_to_fp32": 27,
     "mtp_accepted": "1039/1327 (78%)",
-    "decode_ms_per_token_median": 75.8
+    "decode_ms_per_token_median_answers_ge_20_tokens": 75.8,
+    "decode_ms_per_token_median_all": 83.7
    },
    "fp32_cpu": {
     "expected_found": 52,
@@ -143,7 +144,7 @@
   "images_video_8_prompts": {
    "what": "prompts/multimodal.jsonl: shapes, sign text, bar chart, two images, 8-frame video, Spanish question, 2000x1500 chart, 256x256 image",
    "bf16_inf2": "8/8 correct (gen_multimodal_inf2.jsonl)",
-   "bf16_inf2_mtp": "8/8 correct, 87% of guesses accepted (gen_multimodal_inf2_mtp.jsonl)",
+   "bf16_inf2_mtp": "8/8 correct, 199 of 222 guesses accepted (90%) (gen_multimodal_inf2_mtp.jsonl)",
    "batch_4_slots": "8/8 correct (batch_multimodal_slots4.jsonl)",
    "vision_encoder_vs_transformers": "vision_check_real_cpu.json: fp32 min cosine 0.9999997; bf16 as close to fp32 as transformers bf16"
   },

@@ -98,7 +98,7 @@ Raw files are in [`results/`](results/).
   In bf16 the port is as close to fp32 as `transformers` itself is.
 - **MTP head:** run over 12 answers of the fp32 CPU port, it guesses the next-but-one token right 75% of the time
   (936 guesses, [`mtp_acceptance_cpu_fp32.json`](results/mtp_acceptance_cpu_fp32.json)). On inf2 the guesses were
-  accepted 78% of the time over the 52 prompts and 87% over the 8 image prompts. Speculation does not change what
+  accepted 78% of the time over the 52 prompts (1 039 of 1 327) and 90% over the 8 image prompts (199 of 222). Speculation does not change what
   greedy decoding would produce, up to bf16 rounding (see `ar_translate` above).
 - **Steps against one pass:** for every answer, `run.py` feeds prompt + answer again in one pass and compares those
   logits with the ones the token-by-token steps produced (`check_steps_vs_prefill` in each answers file). The largest
@@ -139,11 +139,14 @@ same prompt.
 Decode cost follows the static shapes, not the exact length. Past 2 048 tokens of context, attention switches from
 dense to QSA gathering (+9 ms per token). Prompts longer than 4 032 tokens use a 32 768-token cache instead of a
 4 096-token one, and every step rewrites and scores the whole cache, so 8 192 and 30 958 tokens decode at the same
-speed. Over the 52 prompts, where many answers are short, MTP decoded at a median of 75.8 ms per token.
+speed. The MTP rows are a good case: 189 of 196 guesses were accepted there. Over the 52 chat prompts, MTP decoded
+at a median of 75.8 ms per token on the 27 answers of 20 tokens or more, and 83.7 ms over all 52, where short answers
+are dominated by their first steps.
 
-The text-only first version of this port decoded at 76.9 ms per token. The layer graphs of the full port take the
-multimodal positions and, for batching, a position per request; that costs about 0.5 ms on each of the 12 cores.
-Getting it back is on the [roadmap](#limitations-and-roadmap).
+The text-only first version of this port decoded at 76.9 ms per token. All of the 5.4 ms difference is on the cores (69.2 →
+74.5 ms); `lm_head` and the host did not change. The layer graphs of the full port take the 3-D positions and a
+position per batch slot; we have not yet found which part of that costs the time. Getting it back is on the
+[roadmap](#limitations-and-roadmap).
 
 **Where the decode time goes** (82.3 ms per token at short context): the 12 cores take 74.5 ms in total, 5.5–7.9 ms
 each; `lm_head` on the last core takes 6.8 ms; the host takes 0.9 ms.
@@ -161,7 +164,7 @@ For a 512-token chunk: attention 25–26 ms, GatedDeltaNet 31–34 ms.
 ### Images and video
 
 The vision encoder runs on its core in 0.16 s for a 640×480 image (300 merged patches) once its graph is loaded. The
-first use of each patch size in a process loads that graph, 5–11 s. A 333-token prompt with one 640×480 image then
+first use of each patch size in a process loads that graph, 5–11 s. A 341-token prompt with one 640×480 image then
 takes 1.5 s to the first token, the same as text of that length; with a 2 000×1 500 image (972 patches, 1 005-token
 prompt), 14 s, most of it the encoder. Decoding after an image is as fast as after text: 83 ms per token, about 70 with
 MTP ([`gen_multimodal_inf2.jsonl`](results/gen_multimodal_inf2.jsonl)).
@@ -323,7 +326,9 @@ The tests need `transformers` at commit `7244d1e8` (5.28.0.dev0, the first with 
     with a one-shot pass over the same tokens by up to 17 in the logits, and an fp32 CPU reference sided with the
     one-shot pass. The fix is one cast (`valid.float().sum(-1)`); [`tests/test_device_tiny.py`](tests/test_device_tiny.py)
     now checks 341- and 342-token prompts in bf16 (0.95 relative error before the fix, 7e-8 after). Count in an
-    integer or fp32 type, and test prompt lengths above 256 that are odd.
+    integer or fp32 type, and test prompt lengths above 256 that are odd. The same counting is in v0.1: there,
+    decoding after such a prompt starts from a shifted state too; a single-pass readout (classification) is not
+    affected.
 
 ## Precompiled graphs
 
