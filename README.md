@@ -6,7 +6,7 @@ An open-source PyTorch hardware port of [`Qwen/Qwen4-35B-A3B`](https://huggingfa
 
 At the time of release (December 2026), neither AWS Neuron SDK 2.34 nor `optimum-neuron` 0.4.5 supports Qwen4, Qwen3.5, or hybrid GatedDeltaNet linear attention, making this the first public port of `Qwen4-35B-A3B` to AWS Inferentia2 and Trainium1 silicon. All 40 decoder layers, the vision encoder and the MTP head stay resident on the 12 NeuronCore-v2 cores of one `inf2.24xlarge` instance in `bf16` (with the 256-expert router in `fp32`), verified for numerical parity against an `fp32` CPU reference up to 32K context.
 
-> **v0.2: images, video, MTP and batching.** v0.1 ([tag `v0.1`](https://github.com/avelin-ai/qwen4-neuron/tree/v0.1)) was the text model. v0.2 adds the vision encoder for images and video, MTP speculative decoding (82.3 → 66.9 ms per token at short context), batching of 4 or 8 requests (12.2 → 23.6 tokens/s of generation), and a fix for prompts with an odd length above 256 tokens ([pitfall 10](#pitfalls-we-hit)). Custom NKI kernels for the chunked delta rule, block-grouped MoE, and sparse attention, together with tensor parallelism across cores, are tracked in the [engineering roadmap](#limitations-and-roadmap). Code layout and precompiled graph sets may evolve across versions.
+> **v0.2: images, video, MTP and batching.** v0.1 ([tag `v0.1`](https://github.com/avelin-ai/qwen4-neuron/tree/v0.1)) was the text model. v0.2 adds the vision encoder for images and video, MTP speculative decoding (82.3 → 66.9 ms per token at short context), batching of 4 or 8 requests (11.9 → 23.1 tokens/s of generation), and a fix for prompts with an odd length above 256 tokens ([pitfall 10](#pitfalls-we-hit)). Custom NKI kernels for the chunked delta rule, block-grouped MoE, and sparse attention, together with tensor parallelism across cores, are tracked in the [engineering roadmap](#limitations-and-roadmap). Code layout and precompiled graph sets may evolve across versions.
 
 Precompiled graphs for this exact setup are on Hugging Face at [`avelin-ai/qwen4-35b-a3b-neuron-neff`](https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff) (see [Precompiled graphs](#precompiled-graphs)): 212 graphs for text, images, MTP and batching, so the first run compiles nothing. Model weights are not redistributed: download them directly from [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B).
 
@@ -69,7 +69,9 @@ Raw files are in [`results/`](results/).
 
   Files: [one request](results/batch_multilingual_slots1.jsonl) (up to 128 new tokens,
   [score](results/batch_multilingual_slots1_score.json)), [MTP](results/gen_multilingual_inf2_mtp.jsonl) (up to 256,
-  [score](results/gen_multilingual_inf2_mtp_score.json)), [fp32](results/gen_multilingual_cpu_fp32.jsonl). The other
+  [score](results/gen_multilingual_inf2_mtp_score.json)), [fp32](results/gen_multilingual_cpu_fp32.jsonl). Three
+  one-request answers hit the 128 cap (`ar_planet`, `code_sql`, `code_bug`); all three part from fp32 before token 45,
+  so the identical counts do not depend on the cap. The other
   answers part from the fp32 ones at a near-tie (median at token 15) and stay on topic. The language switch is the
   same in all three (`ar_def` drops into English mid-sentence), and `transformers` itself does it in bf16 on CPU
   ([`gen_multilingual_transformers_bf16_cpu.jsonl`](results/gen_multilingual_transformers_bf16_cpu.jsonl)), so it is
@@ -169,6 +171,12 @@ takes 1.5 s to the first token, the same as text of that length; with a 2 000×1
 prompt), 14 s, most of it the encoder. Decoding after an image is as fast as after text: 83 ms per token, about 70 with
 MTP ([`gen_multimodal_inf2.jsonl`](results/gen_multimodal_inf2.jsonl)).
 
+These saved runs start in a fresh process, so the first prompt of each decoder chunk size (`img_shapes` for 512
+tokens, `img_two` for 1 024) also pays the one-time load of the 40-layer decoder graphs onto the 12 cores: 79–89 s to
+the first token. The first answer of a run also loads the decode-step graphs, so its decode averages 0.71 s per token
+(0.89 s with MTP; with MTP, `img_two` also loads a check graph, 0.27 s). Warm prompts of the same size (`img_sign`,
+`img_chart`, `img_es`) take 1.52–1.55 s.
+
 ### Batching
 
 The 52 prompts, up to 128 new tokens each, through 1, 4 or 8 slots ([`batch_inf2.json`](results/batch_inf2.json); the
@@ -176,12 +184,14 @@ second of two runs):
 
 | Slots | One decode step | Generation, tokens/s | Whole run incl. reading prompts, tokens/s | Median time to first token | Identical to one request |
 |---|---|---|---|---|---|
-| 1 | 83.5 ms | 12.2 | 8.6 | 110 s | — |
-| 4 | 180 ms | 21.7 | 12.6 | 69 s | 35 of 52 |
-| 8 | 291 ms | 23.6 | 13.1 | 58 s | 34 of 52 |
+| 1 | 83.5 ms | 11.9 | 8.6 | 110 s | — |
+| 4 | 180 ms | 21.2 | 12.6 | 69 s | 35 of 52 |
+| 8 | 291 ms | 23.1 | 13.1 | 58 s | 34 of 52 |
 
-"Generation" counts the new tokens over the time not spent reading prompts. With all 8 slots busy a step gives
-27.5 tokens/s; near the end of a run fewer slots are busy, hence 23.6 over the whole run.
+"Generation" counts the decoded tokens over the time not spent reading prompts. The first token of each answer comes
+out of reading its prompt and is not counted; counting it, as `results/summary.json` does, gives 12.2, 21.7 and 23.6.
+With all 8 slots busy a step gives 27.5 tokens/s; near the end of a run fewer slots are busy, hence 23.1 over the
+whole run.
 A step costs the same whatever the number of busy slots. It grows with the number of slots because each request picks
 its own 8 experts in every MoE layer, so a step of 8 requests reads up to 64 experts' weights instead of 8. The prompts
 are still read one at a time between steps (73 of the 164 s at 8 slots), which is why the whole-run rate grows less
@@ -203,7 +213,7 @@ prompts through 4 slots, all correct ([`batch_multimodal_slots4.jsonl`](results/
 | The host no longer runs the final mixer when the last core computes the logits | decode 78.5 → 76.9 ms/token |
 | Block-grouped MoE dispatch instead of a capacity buffer sized by the busiest expert | 2 048-token prefill 7.8 → 5.2 s |
 | MTP speculation (one guess, checked in a 2-token chunk) | decode 82.3 → 66.9 ms/token at short context |
-| Batching, 8 slots | generation 12.2 → 23.6 tokens/s in total (27.5 with all slots busy) |
+| Batching, 8 slots | generation 11.9 → 23.1 tokens/s in total (27.5 with all slots busy) |
 
 ## Quick start
 
@@ -269,7 +279,7 @@ The tests need `transformers` at commit `7244d1e8` (5.28.0.dev0, the first with 
 ## Pitfalls we hit
 
 1. **Random-weight tests miss numerical instability.** The first `solve_triangular` replacement, the product
-   (I+N)(I+N²)…(I+N³²), is exact in exact arithmetic and passed on random keys (3e-7). With real, highly correlated
+   (I + N)⁻¹ = (I − N)(I + N²)…(I + N³²) for the strictly lower triangular 64×64 N, is exact in exact arithmetic and passed on random keys (3e-7). With real, highly correlated
    keys it produced NaN. A block inverse fixed it.
 2. **Router precision decides whether bf16 is usable.** In bf16, the router logits of 256 experts are quantised more
    coarsely than the gaps between them, so 19–27% of tokens get a different top-8 in every layer. With fp32 router
@@ -353,7 +363,7 @@ The graphs for v0.1 stay in the same repository under the tag `v0.1`
 Copy them into the compile cache before the first run:
 
 ```bash
-hf download avelin-ai/qwen4-35b-a3b-neuron-neff --local-dir neff
+hf download avelin-ai/qwen4-35b-a3b-neuron-neff --revision v0.2 --local-dir neff
 (cd neff && sha256sum -c SHA256SUMS) && mkdir -p /tmp/neff_cache && cp -r neff/neff_cache/. /tmp/neff_cache/
 ```
 
